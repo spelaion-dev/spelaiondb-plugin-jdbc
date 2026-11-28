@@ -50,7 +50,7 @@ Some of H2's and HSQLDB's own functions read or write files or connect to other 
 (H2's `FILE_WRITE`, `CSVWRITE`, `LINK_SCHEMA`; HSQLDB's text tables). Typed by you, they do what
 you ask. **Called from a view, a default or a check in a file someone sent, they run when you
 read it**: open files you do not trust with that in mind. This is tracked in SpelaionDB's
-tracker (SDB-317's notes).
+tracker (SDB-543).
 
 ## Working on it
 
