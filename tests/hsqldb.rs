@@ -104,3 +104,28 @@ async fn an_hsqldb_file_opens_browses_queries_and_keeps_what_was_written() {
         ]]
     );
 }
+
+/// A session closed and another opened at once on the same file, in the same plugin: the new
+/// one waits for the file to be let go of (HSQLDB refuses a connection while it shuts down).
+#[tokio::test]
+async fn a_file_opens_again_right_after_its_last_session_closed() {
+    let folder = Folder::new("hsqldb-reopen");
+    let plugin = Plugin::new(PROGRAM);
+    let url = new_database(&plugin, "hsqldb", &folder, "again").await;
+    for round in 0..3 {
+        let connection = connect(&plugin, "hsqldb", &url).await;
+        if round == 0 {
+            run(connection.as_ref(), "CREATE TABLE t (i INT)").await;
+        }
+        run(
+            connection.as_ref(),
+            &format!("INSERT INTO t VALUES ({round})"),
+        )
+        .await;
+        let count = rows(connection.as_ref(), "SELECT COUNT(*) FROM t")
+            .await
+            .unwrap();
+        assert_eq!(count, [vec![Value::Int(round + 1)]]);
+        // Dropped: the core closes the session, and the next round opens the file at once.
+    }
+}

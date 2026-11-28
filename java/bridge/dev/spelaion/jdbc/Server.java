@@ -306,6 +306,16 @@ final class Server {
                     throw DriverError.other(engine.wire + " through the JDBC bridge has no read-only mode");
                 }
                 String url = engine.connectUrl(params.path("database").asText(null));
+                // A session closed just before may still be writing its file and letting go of
+                // it (HSQLDB refuses a connection while it does): opening waits for it.
+                for (Thread closing : List.copyOf(this.closing)) {
+                    try {
+                        closing.join(TimeUnit.SECONDS.toMillis(END_SECONDS));
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
                 try {
                     connection = engine.open(url, params.path("user").asText(""),
                             params.path("password").isNull() ? null : params.path("password").asText(null));
