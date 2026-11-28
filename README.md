@@ -1,72 +1,56 @@
-# spelaiondb-plugin-template
+# spelaiondb-plugin-jdbc
 
-What a plugin of [SpelaionDB](https://github.com/spelaion-dev/spelaiondb) starts from, and the
-checks and the release every plugin of ours shares.
+A JDBC bridge for [SpelaionDB](https://github.com/spelaion-dev/spelaiondb), served as a plugin:
+databases whose files only Java can open, through their own JDBC drivers, in your Java runtime
+(SpelaionDB's ADR-059). License: Apache-2.0.
 
-SpelaionDB's engines are programs it starts and talks to over their standard input and output
-(its ADR-041). Each of ours lives in its own repository, `spelaiondb-plugin-<engine>`, and
-SpelaionDB pins by hash the exact release it was tested with (its ADR-042). This repository is
-two things:
+**Engines:** H2 (`engine = "h2"`) and HSQLDB (`engine = "hsqldb"`), files on this machine. Their
+drivers are inside the bridge (H2 2.5.252, MPL-2.0 or EPL-1.0; HSQLDB 2.7.4, BSD); their licences
+and notices are in the jar, under `META-INF/licenses/`.
 
-- **A plugin to copy**: a made-up engine, `example`, with everything a plugin's repository
-  has: the driver (`src/lib.rs`), the program (`src/bin/`), the conformance test, `plugin.toml`,
-  the rules (`AGENTS.md`).
-- **The shared workflows**: `.github/workflows/plugin-ci.yml` and `plugin-release.yml`. Every
-  plugin calls them by commit, so a change to how plugins are checked or released is made
-  once, here.
+**What you need:** a Java runtime, 17 or later (for example Eclipse Temurin, from
+adoptium.net). The plugin finds it through `JAVA_HOME`, `java` on `PATH` or the usual install
+folders; without one, SpelaionDB's connection test says so.
 
-Protocol: [SpelaionDB's plugin protocol](https://github.com/spelaion-dev/spelaiondb/blob/dev/docs/plugin-protocol.md),
-version 1.0, experimental until SpelaionDB 1.0. License: Apache-2.0.
+## How it works
 
-## Creating a plugin's repository
+SpelaionDB starts `spelaiondb-plugin-jdbc`, a small native program it pins by hash. The program
+carries the bridge's jar, puts it in your cache folder (`%LOCALAPPDATA%\SpelaionDB\jdbc-bridge`,
+`~/Library/Caches/SpelaionDB/jdbc-bridge` or `~/.cache/spelaiondb/jdbc-bridge`), checks its
+SHA-256 there every time, and starts your Java runtime on it. The bridge then speaks
+[SpelaionDB's plugin protocol](https://github.com/spelaion-dev/spelaiondb/blob/dev/docs/plugin-protocol.md)
+(version 1.4): JSON-RPC for control, rows as Arrow through Arrow's Java library.
 
-Creating the repository and protecting its branch is done by an owner of the organisation, or
-with their yes each time. A plugin's repository is created when its engine's work starts, not
-before.
+What an engine has through the bridge is what JDBC's metadata gives: schemas, tables and views,
+their columns, keys and indexes, results, cancel, imports. **No read-only mode and no agents.**
 
-1. **Create `spelaion-dev/spelaiondb-plugin-<engine>` from this template** (public, Apache-2.0).
-2. **Rename.** `spelaiondb-plugin-example` → `spelaiondb-plugin-<engine>` in `Cargo.toml` (the
-   package, the binary and its path), in `src/bin/`, in the tests and in `README.md`; the library
-   (`spelaion_driver_example`) to your driver's name; `engines` in `plugin.toml`.
-3. **Put your driver in `src/`**, with its own tests in `tests/`. A driver that moves out of
-   SpelaionDB's repository comes whole, with its tests, and with the patched library it uses
-   (`vendor/<library>`, its `PATCHED.md`, and the `[patch.crates-io]` entry), which is then under
-   this repository's `CODEOWNERS`.
-4. **Point the two workflows at the shared ones**, by commit:
+## What a database file cannot make it run
 
-   ```yaml
-   # .github/workflows/ci.yml
-   jobs:
-     ci:
-       uses: spelaion-dev/spelaiondb-plugin-template/.github/workflows/plugin-ci.yml@<commit>
-       with:
-         test-env: |
-           SPELAION_TEST_PG=127.0.0.1:15432
+A file someone sends you can define code that its engine runs when the file opens or when a
+query reads it. In the bridge none of it runs:
 
-   # .github/workflows/release.yml
-   jobs:
-     release:
-       permissions:
-         contents: write
-       uses: spelaion-dev/spelaiondb-plugin-template/.github/workflows/plugin-release.yml@<commit>
-   ```
+- **H2's `INIT`** and every other setting in a URL: SpelaionDB writes the URL from the form's
+  fields, and the bridge refuses one with settings of its own, another subprotocol or a path
+  that is not absolute and on this machine.
+- **Java functions, triggers and aggregates** named by class (H2's `CREATE ALIAS … FOR`,
+  `CREATE TRIGGER … CALL`, HSQLDB's `EXTERNAL NAME 'CLASSPATH:…'`): no class may be loaded for
+  them (HSQLDB always allows `java.lang.Math`).
+- **Functions and triggers written as source code** (H2's `AS $$ … $$`): never compiled.
+- **H2's linked tables**: never connect.
+- **HSQLDB's Java triggers**: their classes are never loaded.
 
-   and delete `plugin-ci.yml` and `plugin-release.yml` from the new repository: they live here.
-5. **If the tests need a server**, add an executable `ci/services.sh` that starts it (Docker
-   Compose, waiting until it is healthy) and name where it is in `test-env`. A test that needs
-   a server and does not find its variable is skipped and says so, as in SpelaionDB.
-   A patched library under `vendor/` is a crate of its own, which `cargo test` does not reach:
-   run its tests from an executable `ci/more-tests.sh`.
-6. **Protect `main`**: pull requests only, the checks of `CI` required, no force-push, no
-   deletion, owners' review for the files in `.github/CODEOWNERS`.
-7. **No secret, ever.** Nothing here signs anything: a release reaches users only when
-   SpelaionDB's repository pins its hashes.
+So H2's full-text search, which is Java triggers and functions, does not work through the bridge.
 
-## Releasing a plugin
+The tests try to get around each of these, with H2 and HSQLDB as published as their control:
+the same files run the code there.
 
-Push a tag `vX.Y.Z` that is the version in `Cargo.toml`. The release builds the four platforms
-and its notes carry the pin for SpelaionDB's `plugins.toml`. Moving that pin is a pull request
-in SpelaionDB's repository, whose CI runs SpelaionDB's tests through that exact build.
+### What it does not stop
+
+Some of H2's and HSQLDB's own functions read or write files or connect to other databases
+(H2's `FILE_WRITE`, `CSVWRITE`, `LINK_SCHEMA`; HSQLDB's text tables). Typed by you, they do what
+you ask. **Called from a view, a default or a check in a file someone sent, they run when you
+read it**: open files you do not trust with that in mind. This is tracked in SpelaionDB's
+tracker (SDB-317's notes).
 
 ## Working on it
 
@@ -74,10 +58,11 @@ in SpelaionDB's repository, whose CI runs SpelaionDB's tests through that exact 
 cargo test
 ```
 
-runs the protocol's conformance set against the example plugin's own program. To try a plugin
-with SpelaionDB, point a development build of it at the program
-(`SPELAION_DEV_PLUGIN_<ENGINE>=/path/to/the/program`, in SpelaionDB's repository; a release
-build ignores that variable).
+builds the jar (it needs a JDK 17 or later, `curl` and the network the first time), and runs
+the conformance set, the engines' tests and the barriers' tests against the real program. To
+try the plugin with SpelaionDB, point a development build of it at the program
+(`SPELAION_DEV_PLUGIN_H2` and `SPELAION_DEV_PLUGIN_HSQLDB`, in SpelaionDB's repository; a release
+build ignores them).
 
 `AGENTS.md` has the rules. Reports and questions go to
 [SpelaionDB's issues](https://github.com/spelaion-dev/spelaiondb/issues).

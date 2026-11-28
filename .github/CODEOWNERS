@@ -1,9 +1,18 @@
 # A pull request that changes one of these files needs the approval of one of its owners, on
-# top of green CI. They decide what is built, what is released and what a plugin depends on.
-# Here that includes the workflows every plugin of ours calls.
+# top of green CI. They decide what is built, what is released and what this plugin depends on.
 
 /.github/                                       @petilolz @frglez
 /Cargo.toml                                     @petilolz @frglez
 /Cargo.lock                                     @petilolz @frglez
 /deny.toml                                      @petilolz @frglez
 /plugin.toml                                    @petilolz @frglez
+
+# What keeps a database file from running code (SpelaionDB's ADR-059), what the launcher checks
+# before it starts the runtime, and the jars the bridge is built from.
+/build.rs                                       @petilolz @frglez
+/java/deps.lock                                 @petilolz @frglez
+/java/patches/                                  @petilolz @frglez
+/java/bridge/dev/spelaion/jdbc/Hardening.java   @petilolz @frglez
+/java/bridge/dev/spelaion/jdbc/Engine.java      @petilolz @frglez
+/src/jar.rs                                     @petilolz @frglez
+/src/launch.rs                                  @petilolz @frglez
