@@ -1,9 +1,10 @@
 # What SpelaionDB's `plugins.toml` says of this plugin besides its builds. The release notes
 # are written from here, and `tests/conformance.rs` checks it against what the program says.
 
-# The plugin protocol this plugin speaks.
-protocol = "1.0"
-# The engines it serves, by the name SpelaionDB's configuration uses (`engine = "example"`).
-engines = ["example"]
+# The plugin protocol this plugin speaks: the bridge's (Server.java) and the launcher's own,
+# when it refuses every connection, are the same.
+protocol = "1.4"
+# The engines it serves, by the name SpelaionDB's configuration uses (`engine = "h2"`).
+engines = ["h2", "hsqldb"]
 # The lowest SpelaionDB it works with.
-min_app = "0.10.0"
+min_app = "0.19.0"

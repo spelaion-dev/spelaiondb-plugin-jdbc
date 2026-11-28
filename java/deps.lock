@@ -1,0 +1,26 @@
+# The jars the bridge is built from, each by its path on Maven Central and its SHA-256. build.rs
+# downloads exactly these and refuses a file whose hash differs; they go inside the bridge's jar,
+# which the launcher carries (so SpelaionDB's pin of the launcher covers them too).
+#
+# Moving one is a pull request: change the path and the hash together, from the file Maven
+# Central serves (its .sha1 or .sha256 checked), and run the tests.
+
+# Arrow's Java library, for the rows (SpelaionDB's ADR-059), and what it needs at run time.
+org/apache/arrow/arrow-vector/20.0.0/arrow-vector-20.0.0.jar a040e27bd6fb4b9e70f03dd763e8fb00e73a1bd1fb8979b018467384f32eb549
+org/apache/arrow/arrow-format/20.0.0/arrow-format-20.0.0.jar da6f644fc74fd8296aeb75731b5cf3570f14a94c2e7d5ceca6fc8296f9b88c35
+org/apache/arrow/arrow-memory-core/20.0.0/arrow-memory-core-20.0.0.jar a12b7d7d37fe23e3079acc9b8afd9a8dfcc13e55b9cc4d88ad4826f99742e19a
+org/apache/arrow/arrow-memory-unsafe/20.0.0/arrow-memory-unsafe-20.0.0.jar aef8cd19e569b3bfcdc29aa36ca9dba073d326cf75f2e27ba831697240b5258c
+com/google/flatbuffers/flatbuffers-java/25.2.10/flatbuffers-java-25.2.10.jar 587bd6c31cda747587493a113bec8602d3a0b0ca579b2b1b838ef71b19e6525d
+com/fasterxml/jackson/core/jackson-core/2.23.0/jackson-core-2.23.0.jar 449798beb4c4ec26de9cc25b39ca2198036883fb905ca968cbef7136d19a25d9
+com/fasterxml/jackson/core/jackson-annotations/2.23/jackson-annotations-2.23.jar e5b60c3088e0887b290ff9226394354589a1dad583743944b7f5538661056b4c
+com/fasterxml/jackson/core/jackson-databind/2.23.0/jackson-databind-2.23.0.jar abd1edd2736c764da03fe6cb7a9de70d48dd0a198aed131604c564bff62f9cc1
+com/fasterxml/jackson/datatype/jackson-datatype-jsr310/2.23.0/jackson-datatype-jsr310-2.23.0.jar f348f4de49644afa0ccbff6b018709a5f0f1468c76852e4217051890a0b8528c
+commons-codec/commons-codec/1.23.0/commons-codec-1.23.0.jar 47504a3ce71d73a1b0af07675546b8d8c5af87f82ef12b6381f9eb3c17dd5a5b
+org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar 7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439
+# SLF4J's logger that logs nothing: without one, SLF4J prints a warning on every start.
+org/slf4j/slf4j-nop/2.0.20/slf4j-nop-2.0.20.jar 6522080396fb339e99bae40d329a06d18d3190dc864020ac4ca943519d0fd85b
+
+# The JDBC drivers whose licences let us ship them (ADR-059): H2 (MPL-2.0 or EPL-1.0) and
+# HSQLDB (BSD). java/patches replaces three of their classes (java/patches/PATCHED.md).
+com/h2database/h2/2.5.252/h2-2.5.252.jar 90b11dc413da82070ef15fc943282c1408e6ffd34fa68998335fea8603b5ff20
+org/hsqldb/hsqldb/2.7.4/hsqldb-2.7.4.jar 5fab2bb4384ac06b762638c8fa2740c944b8d080e4796c0c6c2af8b90dd4e5ad

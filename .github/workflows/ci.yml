@@ -1,7 +1,10 @@
-# This repository's own checks: the example plugin, through the shared workflow every plugin
-# calls. A plugin's repository has this same file with `uses:` pointing here, by commit:
+# What every pull request and every push to `main` must pass: the checks every plugin of
+# SpelaionDB shares, kept in the template's repository and called by commit. A change there
+# reaches this plugin when this file moves the commit.
 #
-#     uses: spelaion-dev/spelaiondb-plugin-template/.github/workflows/plugin-ci.yml@<commit>
+# No server to start: the engines are files. The build needs a JDK 17 or later and the tests a
+# Java runtime; GitHub's runners have both (build.rs and the launcher find them through
+# JAVA_HOME or the JAVA_HOME_<version>_<arch> variables the runners set).
 name: CI
 
 on:
@@ -18,4 +21,4 @@ permissions:
 
 jobs:
   ci:
-    uses: ./.github/workflows/plugin-ci.yml
+    uses: spelaion-dev/spelaiondb-plugin-template/.github/workflows/plugin-ci.yml@c0d8acc38a620dd38efe553c68fe071590fa29a3
