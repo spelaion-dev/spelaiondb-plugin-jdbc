@@ -109,5 +109,5 @@ request's description, never in a commit subject.
   runtime: without one the plugin's tests fail, they are not skipped).
 - `cargo deny check` if Rust dependencies change.
 - A change to how values are laid out is checked against SpelaionDB too: build this program
-  and run SpelaionDB's tests through it (`SPELAION_DEV_PLUGIN_JDBC=<this program>` with a
+  and run SpelaionDB's tests through it (`SPELAION_DEV_PLUGIN_H2` and `SPELAION_DEV_PLUGIN_HSQLDB`, each `=<this program>`, with a
   development build there).
