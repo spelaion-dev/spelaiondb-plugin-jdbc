@@ -27,14 +27,15 @@ ADRs rule here too (above all ADR-059, which decided this bridge, ADR-041, ADR-0
   rows as Arrow through Arrow's Java library (`Columns.java`: each JDBC type as the logical type
   the core reads, in exactly the Arrow type it expects), the catalog from `DatabaseMetaData`
   (`Catalog.java`), imports (`Insert.java`), and the engines (`Engine.java`).
-- **The patches** (`java/patches`, `java/patches/PATCHED.md`): three driver classes replaced in
-  the jar so a database file runs no code.
+- **The patches** (`java/patches`, `java/patches/PATCHED.md`): seven driver classes replaced in
+  the jar so a database file runs no code and reaches no file or address.
 - `java/deps.lock`: every jar the bridge is built from, by path on Maven Central and SHA-256.
 - `build.rs`: downloads and checks those jars, compiles the bridge and the patches with the
   JDK's `javac`, and writes the jar the launcher carries.
 - `tests/`: the conformance set for each engine (`conformance.rs`), H2 and HSQLDB through the
   plugin (`h2.rs`, `hsqldb.rs`), the barriers tried through the plugin (`barriers.rs`) and with
-  canaries against the drivers as published (`patches.rs`, `tests/probe`), and the launcher
+  canaries against the drivers as published (`patches.rs`, `tests/probe`), H2's and HSQLDB's
+  file and network functions called from stored objects (`stored_functions.rs`), and the launcher
   without Java (`no_java.rs`).
 
 ## What a database file must never run (ADR-059)
@@ -54,11 +55,16 @@ it is closed:
 - **H2's linked tables**, which connect when the file opens: `TableLinkConnection` replaced by
   one that never connects.
 - **HSQLDB's Java triggers**, loaded when the file opens: `TriggerDef` patched to load no class.
+- **H2's file and network functions** (`FILE_READ`, `FILE_WRITE`, `CSVREAD`, `CSVWRITE`,
+  `LINK_SCHEMA`), callable from a view, a default, a check or a generated column (ADR-093):
+  their four classes replaced by ones that refuse, typed or stored.
+- **HSQLDB's `LOAD_FILE` and text tables**: `textdb.allow_full_path` set to false, on the
+  command line and in `Hardening.apply`, keeps them inside the database's folder.
 
 The bridge refuses to start if a patched class is not the one in the jar (`Hardening.check`).
-**Any change to these needs a test that tries to get around it** in `barriers.rs` or
-`patches.rs`, with H2 or HSQLDB as published as its control (the file really would run code).
-What is not closed yet is said in `README.md` ("What it does not stop").
+**Any change to these needs a test that tries to get around it** in `barriers.rs`,
+`patches.rs` or `stored_functions.rs`, with H2 or HSQLDB as published as its control (the file really would run code).
+What is left to commands the user types is said in `README.md` ("What it does not stop").
 
 ## A plugin is the wire, not the rules
 SpelaionDB's core splits, classifies and guards statements, keeps secrets, opens routes and

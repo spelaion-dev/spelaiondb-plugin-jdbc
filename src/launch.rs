@@ -31,6 +31,7 @@ pub fn command(java: &Java, jar: &Path, version: &str) -> Command {
         // sets them again and refuses to start without them).
         "-Dh2.allowedClasses=",
         "-Dhsqldb.method_class_names=",
+        "-Dtextdb.allow_full_path=false",
         "-Dhsqldb.reconfig_logging=false",
         // Arrow's memory, through sun.misc.Unsafe and java.nio's internals.
         "-Darrow.allocation.manager.type=Unsafe",
