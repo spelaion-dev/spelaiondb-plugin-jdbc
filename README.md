@@ -22,7 +22,9 @@ SHA-256 there every time, and starts your Java runtime on it. The bridge then sp
 (version 1.4): JSON-RPC for control, rows as Arrow through Arrow's Java library.
 
 What an engine has through the bridge is what JDBC's metadata gives: schemas, tables and views,
-their columns, keys and indexes, results, cancel, imports. **No read-only mode and no agents.**
+their columns, keys and indexes, results, cancel. **No read-only mode and no agents**, and no
+imports, row editing, bound searches, plans or transaction controls: SpelaionDB reads H2's and
+HSQLDB's SQL as standard SQL, and does none of them on an engine read so (its ADR-079).
 
 ## What a database file cannot make it run
 
@@ -41,7 +43,7 @@ query reads it. In the bridge none of it runs:
 - **H2's functions that reach files or other databases** (`FILE_READ`, `FILE_WRITE`, `CSVREAD`,
   `CSVWRITE`, `LINK_SCHEMA`), which a view, a default, a check or a generated column can call,
   and `CSVREAD` of a URL already as the file opens: they refuse, typed or stored. SpelaionDB's
-  own imports and exports read and write CSV instead.
+  own exports write CSV instead.
 - **HSQLDB's `LOAD_FILE` and text tables**: they reach only the database's own folder.
 
 So H2's full-text search, which is Java triggers and functions, does not work through the bridge.

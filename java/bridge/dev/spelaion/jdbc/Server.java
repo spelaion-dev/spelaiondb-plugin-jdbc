@@ -65,8 +65,6 @@ final class Server {
     private final Map<Long, Slot> sessions = new ConcurrentHashMap<>();
     /** The result streams being sent, by id. */
     private final Map<Long, Outgoing> streams = new ConcurrentHashMap<>();
-    /** The rows of an import, arrived before their {@code insert_rows}, by stream. */
-    private final Map<Long, ByteArrayOutputStream> incoming = new ConcurrentHashMap<>();
 
     /** Sessions being closed: ending waits for them, so a database file is let go of whole. */
     private final java.util.Set<Thread> closing = ConcurrentHashMap.newKeySet();
@@ -118,20 +116,14 @@ final class Server {
 
     // ---- What the input brings ----
 
+    /**
+     * Rows the core sends are an import's, and the bridge imports none (SpelaionDB's ADR-079,
+     * point 5: H2 and HSQLDB are read as standard SQL): they are dropped, and no
+     * {@code insert_rows} is declared or answered.
+     */
     private void data(byte[] payload) throws IOException {
         if (payload.length < 9) {
             throw new IOException("a data frame without its stream");
-        }
-        long stream = 0;
-        for (int i = 7; i >= 0; i--) {
-            stream = stream << 8 | (payload[i] & 0xff);
-        }
-        boolean start = (payload[8] & Frames.START) != 0;
-        ByteArrayOutputStream rows = start
-                ? incoming.compute(stream, (k, v) -> new ByteArrayOutputStream())
-                : incoming.computeIfAbsent(stream, k -> new ByteArrayOutputStream());
-        synchronized (rows) {
-            rows.write(payload, 9, payload.length - 9);
         }
     }
 
@@ -161,7 +153,6 @@ final class Server {
             case "execute" -> execute(id, params);
             case "cancel" -> cancel(id, params);
             case "create_database" -> later(id, () -> createDatabase(params));
-            case "insert_rows" -> later(id, () -> insertRows(params));
             default -> {
                 Request request = catalogRequest(method, params);
                 if (request == null) {
@@ -339,7 +330,9 @@ final class Server {
                 capabilities.put("explain", false);
                 capabilities.put("editable_results", false);
                 capabilities.put("schemas", true);
-                capabilities.put("insert_rows", true);
+                // H2 and HSQLDB are read as standard SQL by SpelaionDB, which imports nothing
+                // into such an engine (its ADR-079, point 5).
+                capabilities.put("insert_rows", false);
                 capabilities.put("bound_params", false);
                 capabilities.put("insert_bytes", false);
                 reply(id, result);
@@ -578,22 +571,6 @@ final class Server {
             }
         }
         return true;
-    }
-
-    // ---- Importing rows ----
-
-    private ObjectNode insertRows(JsonNode params) throws SQLException, DriverError {
-        Session session = session(params);
-        long stream = params.path("stream").asLong(-1);
-        ByteArrayOutputStream rows = incoming.remove(stream);
-        if (rows == null) {
-            throw DriverError.other("no rows arrived on stream " + stream);
-        }
-        byte[] bytes;
-        synchronized (rows) {
-            bytes = rows.toByteArray();
-        }
-        return JSON.objectNode().put("rows", Insert.rows(session, params.path("target"), bytes, allocator));
     }
 
     // ---- The catalog ----

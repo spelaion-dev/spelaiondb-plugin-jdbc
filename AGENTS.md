@@ -26,7 +26,10 @@ ADRs rule here too (above all ADR-059, which decided this bridge, ADR-041, ADR-0
   input and output (`Server.java`: frames, JSON-RPC through Jackson, sessions, credit, cancel),
   rows as Arrow through Arrow's Java library (`Columns.java`: each JDBC type as the logical type
   the core reads, in exactly the Arrow type it expects), the catalog from `DatabaseMetaData`
-  (`Catalog.java`), imports (`Insert.java`), and the engines (`Engine.java`).
+  (`Catalog.java`), and the engines (`Engine.java`). **No imports** (`insert_rows` is declared
+  false and not answered), nor row editing, bound values, plans or transactions: SpelaionDB
+  reads H2 and HSQLDB as standard SQL and does none of them there (its ADR-079, point 5), and
+  its core ignores them if a plugin declares them anyway.
 - **The patches** (`java/patches`, `java/patches/PATCHED.md`): seven driver classes replaced in
   the jar so a database file runs no code and reaches no file or address.
 - `java/deps.lock`: every jar the bridge is built from, by path on Maven Central and SHA-256.

@@ -1,6 +1,7 @@
 //! An H2 file opens, browses and queries through the bridge (SDB-317's "done when"), each of
-//! H2's types arrives as the logical type SpelaionDB reads it as, rows import, and what a session
-//! wrote is in the file after the plugin ends.
+//! H2's types arrives as the logical type SpelaionDB reads it as, no rows are imported
+//! (SpelaionDB's ADR-079, point 5), and what a session wrote is in the file after the plugin
+//! ends.
 
 mod common;
 
@@ -248,7 +249,7 @@ async fn h2s_types_arrive_as_their_logical_types() {
 }
 
 #[tokio::test]
-async fn rows_import_and_what_a_session_wrote_is_in_the_file_after_the_plugin_ends() {
+async fn no_rows_are_imported_and_what_a_session_wrote_is_in_the_file_after_the_plugin_ends() {
     let folder = Folder::new("h2-import");
     let url = {
         let plugin = Plugin::new(PROGRAM);
@@ -259,6 +260,8 @@ async fn rows_import_and_what_a_session_wrote_is_in_the_file_after_the_plugin_en
             "CREATE TABLE people (id INT, name VARCHAR(20), born DATE)",
         )
         .await;
+        // SpelaionDB reads H2 as standard SQL and imports nothing into it (ADR-079, point 5).
+        assert!(!connection.capabilities().insert_rows);
         let rows = TextRows::from_rows(
             3,
             &[
@@ -276,7 +279,12 @@ async fn rows_import_and_what_a_session_wrote_is_in_the_file_after_the_plugin_en
             table: "PEOPLE".into(),
             columns: vec!["ID".into(), "NAME".into(), "BORN".into()],
         };
-        assert_eq!(connection.insert_rows(&target, rows).await.unwrap(), 2);
+        assert!(connection.insert_rows(&target, rows).await.is_err());
+        run(
+            connection.as_ref(),
+            "INSERT INTO people VALUES (1, 'Ana', DATE '1990-01-02'), (2, NULL, DATE '2000-12-31')",
+        )
+        .await;
         // The plugin ends: its sessions close and H2 writes the file.
         drop(connection);
         plugin.stop().await;
