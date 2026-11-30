@@ -200,7 +200,11 @@ pub fn probe(
 }
 
 /// The JVM settings the launcher starts the bridge with (src/launch.rs).
-pub const BRIDGE_PROPERTIES: [&str; 2] = ["-Dh2.allowedClasses=", "-Dhsqldb.method_class_names="];
+pub const BRIDGE_PROPERTIES: [&str; 3] = [
+    "-Dh2.allowedClasses=",
+    "-Dhsqldb.method_class_names=",
+    "-Dtextdb.allow_full_path=false",
+];
 
 /// What sang in `canaries`, sorted.
 pub fn sung(canaries: &Path) -> Vec<String> {

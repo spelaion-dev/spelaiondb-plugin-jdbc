@@ -38,6 +38,11 @@ query reads it. In the bridge none of it runs:
 - **Functions and triggers written as source code** (H2's `AS $$ … $$`): never compiled.
 - **H2's linked tables**: never connect.
 - **HSQLDB's Java triggers**: their classes are never loaded.
+- **H2's functions that reach files or other databases** (`FILE_READ`, `FILE_WRITE`, `CSVREAD`,
+  `CSVWRITE`, `LINK_SCHEMA`), which a view, a default, a check or a generated column can call,
+  and `CSVREAD` of a URL already as the file opens: they refuse, typed or stored. SpelaionDB's
+  own imports and exports read and write CSV instead.
+- **HSQLDB's `LOAD_FILE` and text tables**: they reach only the database's own folder.
 
 So H2's full-text search, which is Java triggers and functions, does not work through the bridge.
 
@@ -46,11 +51,10 @@ the same files run the code there.
 
 ### What it does not stop
 
-Some of H2's and HSQLDB's own functions read or write files or connect to other databases
-(H2's `FILE_WRITE`, `CSVWRITE`, `LINK_SCHEMA`; HSQLDB's text tables). Typed by you, they do what
-you ask. **Called from a view, a default or a check in a file someone sent, they run when you
-read it**: open files you do not trust with that in mind. This is tracked in SpelaionDB's
-tracker (SDB-543).
+Commands you type yourself that read or write files are left as they are: H2's `SCRIPT TO`,
+`RUNSCRIPT FROM` and `BACKUP TO`; HSQLDB's `SCRIPT`, `BACKUP DATABASE TO` and `PERFORM
+EXPORT`/`IMPORT`. No view, default or check of a file can run them; they do what you ask
+(SpelaionDB's ADR-093).
 
 ## Working on it
 

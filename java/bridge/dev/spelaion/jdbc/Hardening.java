@@ -21,6 +21,12 @@ package dev.spelaion.jdbc;
  *       hsqldb.method_class_names} set to none (HSQLDB always allows {@code java.lang.Math}).
  *   <li>HSQLDB's Java triggers ({@code CREATE TRIGGER … CALL 'class'}), loaded when the file
  *       opens: {@code org.hsqldb.TriggerDef} is patched to load no class.
+ *   <li>H2's {@code FILE_READ}, {@code FILE_WRITE}, {@code CSVREAD}, {@code CSVWRITE} and {@code
+ *       LINK_SCHEMA}, which a view, a default, a check or a generated column can call, and
+ *       {@code CSVREAD} and {@code FILE_READ} of a URL already as the file opens (SpelaionDB's
+ *       ADR-093): their classes are replaced by ones that refuse, typed or stored.
+ *   <li>HSQLDB's {@code LOAD_FILE} and text tables, which reach any path by default: {@code
+ *       textdb.allow_full_path} set to false keeps them inside the database's folder.
  * </ul>
  *
  * The launcher passes the same properties on the JVM's command line; they are set here again so
@@ -32,6 +38,9 @@ final class Hardening {
     static void apply() {
         System.setProperty("h2.allowedClasses", "");
         System.setProperty("hsqldb.method_class_names", "");
+        // HSQLDB's LOAD_FILE and text tables only inside the database's own folder; by default
+        // they reach any path (SpelaionDB's ADR-093).
+        System.setProperty("textdb.allow_full_path", "false");
         // HSQLDB would otherwise take over java.util.logging's configuration.
         System.setProperty("hsqldb.reconfig_logging", "false");
     }
@@ -42,7 +51,10 @@ final class Hardening {
      */
     static void check() {
         for (String name : new String[] {
-            "org.h2.util.SourceCompiler", "org.h2.table.TableLinkConnection", "org.hsqldb.TriggerDef"
+            "org.h2.util.SourceCompiler", "org.h2.table.TableLinkConnection", "org.hsqldb.TriggerDef",
+            "org.h2.expression.function.FileFunction", "org.h2.expression.function.CSVWriteFunction",
+            "org.h2.expression.function.table.CSVReadFunction",
+            "org.h2.expression.function.table.LinkSchemaFunction"
         }) {
             try {
                 Class<?> loaded = Class.forName(name, false, Hardening.class.getClassLoader());
@@ -55,7 +67,8 @@ final class Hardening {
             }
         }
         if (!"".equals(System.getProperty("h2.allowedClasses"))
-                || !"".equals(System.getProperty("hsqldb.method_class_names"))) {
+                || !"".equals(System.getProperty("hsqldb.method_class_names"))
+                || !"false".equals(System.getProperty("textdb.allow_full_path"))) {
             throw new IllegalStateException("the drivers' class settings are not the bridge's");
         }
     }
